@@ -8,13 +8,13 @@ classdef SparseTensorGroupBy < handle
 
     properties (SetAccess = private)
 
-        iagb % current index in the group list
         prod % prod in ofdnames to setup matrix
         
     end
 
     properties
         
+        iagb % current index in the group list
         replacefds1
         fds2
         replacefds2
@@ -91,6 +91,18 @@ classdef SparseTensorGroupBy < handle
         function val = get.i(stgb)
             
             val = stgb.iagb.i;
+            
+        end
+
+        function isok = next(stgb)
+
+            if (stgb.i + 1) > stgb.iagb.num
+                isok = false;
+                return
+            else
+                stgb.i = stgb.i + 1;
+                isok = true;
+            end
             
         end
         
