@@ -516,7 +516,8 @@ function G = pMatFracNNCs3D(G,tol, varargin)
     p.Dir = p.Dir(idx2keep,:);
     
     p.Trans = p.Trans(idx2keep,:);
-    G.nnc.T = [G.nnc.T; p.Trans];
+    % G.nnc.T is extended below, after the duplicate projection pairs are
+    % removed, so that it stays row-aligned with G.nnc.cells.
     
     %% Compute union area
     %Code to extract the nodes of a list of cells (lines 68-74 in EDFMgrid.m)
@@ -567,9 +568,21 @@ function G = pMatFracNNCs3D(G,tol, varargin)
     p.Dir = p.Dir(uniqIdx,:);
     G.nnc.pDir = p.Dir;
     
+    % Transmissibilities of the kept rows, from their own cells and final
+    % (possibly union) area, with the formula of computeNNCprojArea_n_Trans.
+    c1 = p.MFcells(:,1);
+    c2 = p.MFcells(:,2);
+    K_pMF = 2./(1./G.rock.perm(c1) + 1./G.rock.perm(c2));
+    dist_pMF = sqrt(sum((G.cells.centroids(c1,:) - G.cells.centroids(c2,:)).^2, 2));
+    p.Trans = K_pMF.*p.Area./dist_pMF;
+    G.nnc.T = [G.nnc.T; p.Trans];
+
     G.nnc.cells = [G.nnc.cells; p.MFcells];
     G.nnc.type = [G.nnc.type; p.Type];
     G.nnc.area = [G.nnc.area; p.Area];
+    assert(numel(G.nnc.T) == size(G.nnc.cells, 1), ...
+        'pMatFracNNCs3D: G.nnc.T (%d) and G.nnc.cells (%d rows) are not aligned', ...
+        numel(G.nnc.T), size(G.nnc.cells, 1));
     G.nnc.pMMneighs = p.MMneighs; %This is technically not an NNC but is 
     %saved as such for convenience. It will be used to compute transmultpEDFM
     % for modifying existing projected Matrix - Matrix Transmissibilities
@@ -596,7 +609,9 @@ function [pType, pArea, pTrans, projDir] = computeNNCprojArea_n_Trans(G,pMMneigh
 %        K_pMF = harmmean(G.rock.perm(pMFcells));
         K_pMF = length(pMFcells)/sum(1./G.rock.perm(pMFcells)); %is this right?
         pTrans = K_pMF*pArea/dist_pMF; %pTrans is T_pM-F
-        projDir = find(G.faces.normals(globalIdx4pMM,:));
+        % Dominant axis of the face normal (find() returns several indices
+        % when the face is not axis-aligned).
+        [~, projDir] = max(abs(G.faces.normals(globalIdx4pMM,:)));
     else
         %it means pM cell is on the boundary of the domain, and we don't
         %need any projection
